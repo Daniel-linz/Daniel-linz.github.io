@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hydro Duct Bank Concrete Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0f1117;--surface:#161b27;--surface2:#1e2535;--surface3:#252d3e;
+  --border:#2a3348;--border2:#333d55;
+  --accent:#3d8ef0;--accent2:#1a5fad;--accent-dim:rgba(61,142,240,0.15);
+  --green:#22c55e;--green-dim:rgba(34,197,94,0.12);
+  --red:#ef4444;--red-dim:rgba(239,68,68,0.12);
+  --amber:#f59e0b;--amber-dim:rgba(245,158,11,0.12);
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+  --radius:8px;--radius2:12px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.5;}
+
+.app{display:flex;height:100vh;overflow:hidden;}
+.calc-panel{flex:0 0 520px;overflow-y:auto;border-right:1px solid var(--border);display:flex;flex-direction:column;}
+.history-panel{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0;}
+
+.topbar{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--surface);position:sticky;top:0;z-index:10;}
+.topbar h1{font-size:13px;font-weight:600;font-family:var(--mono);color:var(--text);letter-spacing:.04em;flex:1;}
+.topbar .badge{font-size:10px;font-family:var(--mono);color:var(--accent);background:var(--accent-dim);padding:2px 8px;border-radius:20px;border:1px solid rgba(61,142,240,.25);}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:16px 18px;margin:0 16px 12px;}
+.card:first-of-type{margin-top:16px;}
+.slabel{font-size:10px;font-weight:600;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin:0 0 12px;}
+.hint{font-size:11px;color:var(--text3);margin:0 0 12px;line-height:1.5;}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;}
+.field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:90px;}
+.field label{font-size:11px;color:var(--text3);font-family:var(--mono);}
+.field input,.field select{width:100%;padding:7px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-size:12px;font-family:var(--mono);outline:none;transition:border-color .15s;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+.field select option{background:var(--surface2);}
+
+.utoggle{display:flex;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;width:fit-content;}
+.utoggle button{border:none;background:transparent;padding:6px 14px;font-size:11px;font-family:var(--mono);cursor:pointer;color:var(--text3);transition:all .15s;}
+.utoggle button.active{background:var(--accent);color:#fff;font-weight:600;}
+
+.ct-head{display:grid;grid-template-columns:2fr 1fr 0.7fr 28px;gap:8px;padding:0 4px 8px;border-bottom:1px solid var(--border);margin-bottom:4px;}
+.ct-head span{font-size:10px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.06em;}
+.ct-row{display:grid;grid-template-columns:2fr 1fr 0.7fr 28px;gap:8px;align-items:center;padding:4px;}
+.ct-row:hover{background:var(--surface2);border-radius:6px;}
+.ct-row input,.ct-row select{padding:5px 8px;font-size:11px;}
+.swatch{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.del-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border2);background:transparent;cursor:pointer;color:var(--text3);font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;padding:0;}
+.del-btn:hover{background:var(--red-dim);color:var(--red);border-color:rgba(239,68,68,.4);}
+.add-btn{width:100%;border:1px dashed var(--border2);border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--text3);font-size:11px;font-family:var(--mono);padding:7px;margin-top:8px;transition:all .15s;}
+.add-btn:hover{border-color:var(--accent);color:var(--accent);}
+.od-hint{font-size:10px;color:var(--text3);font-family:var(--mono);}
+
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+.metric{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;}
+.metric .ml{font-size:10px;font-family:var(--mono);color:var(--text3);margin:0 0 4px;text-transform:uppercase;letter-spacing:.06em;}
+.metric .mv{font-size:18px;font-weight:600;font-family:var(--mono);margin:0;}
+.metric .ms{font-size:10px;color:var(--text3);font-family:var(--mono);margin:2px 0 0;}
+.metric.hi .mv{color:var(--accent);}
+.metric.ok .mv{color:var(--green);}
+hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
+.bt{width:100%;border-collapse:collapse;font-size:11px;}
+.bt th{text-align:left;font-weight:600;font-family:var(--mono);color:var(--text3);padding:4px 8px;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.06em;}
+.bt td{padding:5px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);}
+.bt tr:last-child td{border-bottom:none;}
+.bt td.num{text-align:right;}
+.swatch-cell{display:flex;align-items:center;gap:6px;}
+
+.check-row{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:6px;margin-bottom:2px;}
+.check-row:hover{background:var(--surface2);}
+.check-label{flex:1;font-size:11px;font-family:var(--mono);}
+.check-val{font-size:11px;font-family:var(--mono);color:var(--text3);min-width:80px;text-align:right;}
+.pass-badge{font-size:10px;font-family:var(--mono);font-weight:600;padding:2px 8px;border-radius:20px;}
+.pass-badge.pass{color:var(--green);background:var(--green-dim);}
+.pass-badge.fail{color:var(--red);background:var(--red-dim);}
+.warn-bar{font-size:11px;padding:8px 12px;border-radius:var(--radius);margin-top:8px;font-family:var(--mono);display:none;}
+.warn-bar.amber{color:var(--amber);background:var(--amber-dim);border:1px solid rgba(245,158,11,.25);}
+.warn-bar.red{color:var(--red);background:var(--red-dim);border:1px solid rgba(239,68,68,.25);}
+
+.action-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 16px 24px;}
+.btn{flex:1;min-width:100px;padding:9px 14px;border-radius:var(--radius);border:none;font-size:12px;font-family:var(--mono);font-weight:600;cursor:pointer;transition:all .15s;text-align:center;}
+.btn.primary{background:var(--accent);color:#fff;}
+.btn.primary:hover{background:var(--accent2);}
+.btn.ghost{background:var(--surface2);color:var(--text2);border:1px solid var(--border2);}
+.btn.ghost:hover{background:var(--surface3);color:var(--text);}
+
+.hist-topbar{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--surface);position:sticky;top:0;z-index:10;}
+.hist-topbar h2{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--text);flex:1;white-space:nowrap;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);padding:0 10px;flex:1;min-width:0;}
+.search-box input{border:none;background:transparent;color:var(--text);font-size:12px;font-family:var(--mono);outline:none;padding:7px 0;width:100%;}
+.search-box input::placeholder{color:var(--text3);}
+.filter-row{padding:10px 20px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface);}
+.filter-select{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text2);font-size:11px;font-family:var(--mono);padding:5px 8px;outline:none;}
+.hist-body{flex:1;padding:16px 20px;}
+.hist-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;gap:12px;color:var(--text3);}
+.hist-empty .big{font-size:36px;}
+.hist-empty p{font-size:12px;font-family:var(--mono);}
+
+.hcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:16px;margin-bottom:10px;transition:border-color .15s;}
+.hcard:hover{border-color:var(--border2);}
+.hcard.active{border-color:var(--accent);background:var(--surface2);}
+.hcard-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.hcard-name{font-size:13px;font-weight:600;font-family:var(--mono);color:var(--text);flex:1;}
+.hcard-date{font-size:10px;font-family:var(--mono);color:var(--text3);}
+.hcard-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;}
+.hcard-stat{background:var(--surface2);border-radius:6px;padding:8px 10px;}
+.hcard-stat .k{font-size:10px;font-family:var(--mono);color:var(--text3);margin-bottom:2px;}
+.hcard-stat .v{font-size:12px;font-family:var(--mono);font-weight:600;color:var(--text);}
+.hcard-conduits{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.ctag{font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:20px;border:1px solid var(--border2);color:var(--text2);background:var(--surface2);display:flex;align-items:center;gap:5px;}
+.hcard-actions{display:flex;gap:8px;}
+.hbtn{padding:5px 12px;border-radius:6px;border:1px solid var(--border2);background:transparent;font-size:10px;font-family:var(--mono);font-weight:600;cursor:pointer;color:var(--text2);transition:all .15s;text-transform:uppercase;letter-spacing:.04em;}
+.hbtn:hover{background:var(--surface2);color:var(--text);}
+.hbtn.open{color:var(--accent);border-color:rgba(61,142,240,.35);}
+.hbtn.open:hover{background:var(--accent-dim);}
+.hbtn.del{color:var(--red);border-color:rgba(239,68,68,.3);}
+.hbtn.del:hover{background:var(--red-dim);}
+
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--surface3);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 20px;font-size:12px;font-family:var(--mono);color:var(--text);opacity:0;transition:all .3s;pointer-events:none;z-index:9999;white-space:nowrap;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.green{border-color:rgba(34,197,94,.4);color:var(--green);}
+
+#crossSvg{width:100%;max-width:460px;height:160px;display:block;}
+
+@media(max-width:900px){
+  .app{flex-direction:column;height:auto;overflow:auto;}
+  .calc-panel{flex:none;border-right:none;border-bottom:1px solid var(--border);}
+  .history-panel{flex:none;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ══ CALCULATOR PANEL ══ -->
+  <div class="calc-panel">
+    <div class="topbar">
+      <h1>DUCT BANK CALC</h1>
+      <span class="badge">PVC</span>
+      <div class="utoggle" id="utoggle">
+        <button class="active" onclick="setUnit('metric')">SI</button>
+        <button onclick="setUnit('imperial')">IMP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Project</p>
+      <div class="field"><label>Project name</label><input type="text" id="projName" placeholder="e.g. Main St Feeder — Reach 3" style="font-family:var(--sans)"></div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Formwork Envelope</p>
+      <div class="row">
+        <div class="field"><label id="lbW">Width (m)</label><input type="number" id="fwW" value="1.0" min="0.01" step="0.01" oninput="calc()"></div>
+        <div class="field"><label id="lbH">Height (m)</label><input type="number" id="fwH" value="0.8" min="0.01" step="0.01" oninput="calc()"></div>
+        <div class="field"><label id="lbL">Length (m)</label><input type="number" id="fwL" value="100" min="0.01" step="1" oninput="calc()"></div>
+      </div>
+      <div style="margin-top:12px;"><svg id="crossSvg" viewBox="0 0 460 160" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Cover &amp; Spacing</p>
+      <div class="row">
+        <div class="field"><label id="lbCTB">Top/bottom cover (mm)</label><input type="number" id="covTB" value="75" min="0" step="5" oninput="calc()"></div>
+        <div class="field"><label id="lbCS">Side cover (mm)</label><input type="number" id="covS" value="75" min="0" step="5" oninput="calc()"></div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <div class="field"><label id="lbSP">Conduit spacing (mm)</label><input type="number" id="spacing" value="38" min="0" step="1" oninput="calc()"></div>
+        <div class="field"><label id="lbSEP">Separator thickness (mm)</label><input type="number" id="sepThk" value="0" min="0" step="1" oninput="calc()"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">PVC Conduits</p>
+      <div class="ct-head">
+        <span>Trade size</span><span>OD</span><span>Qty</span><span></span>
+      </div>
+      <div id="conduitList"></div>
+      <button class="add-btn" onclick="addConduit()">+ ADD CONDUIT SIZE</button>
+      <div class="warn-bar amber" id="warnFit">⚠ Conduit may not fit within cover zone — verify layout.</div>
+      <div class="warn-bar red" id="warnCover">✗ One or more cover checks failed.</div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Cover &amp; Spacing Checks</p>
+      <div id="coverChecks"></div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Cost &amp; Waste</p>
+      <div class="row">
+        <div class="field"><label id="lbCost">Unit cost ($/m³)</label><input type="number" id="unitCost" value="180" min="0" step="1" oninput="calc()"></div>
+        <div class="field"><label>Waste (%)</label><input type="number" id="waste" value="5" min="0" max="50" step="0.5" oninput="calc()"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="slabel">Results</p>
+      <div class="metrics">
+        <div class="metric"><p class="ml">Formwork vol.</p><p class="mv" id="rFW">—</p><p class="ms" id="rFWa"></p></div>
+        <div class="metric"><p class="ml">Conduit displacement</p><p class="mv" id="rCD">—</p><p class="ms" id="rCDa"></p></div>
+        <div class="metric hi"><p class="ml">Net concrete vol.</p><p class="mv" id="rNet">—</p><p class="ms" id="rNeta"></p></div>
+        <div class="metric ok"><p class="ml">Order qty (+ waste)</p><p class="mv" id="rOrd">—</p><p class="ms" id="rOrda"></p></div>
+      </div>
+      <hr>
+      <div class="metrics">
+        <div class="metric"><p class="ml">Est. cost</p><p class="mv ok" id="rCost">—</p><p class="ms" id="rCostSub"></p></div>
+        <div class="metric"><p class="ml">Void ratio</p><p class="mv" id="rRatio">—</p><p class="ms">% of envelope</p></div>
+      </div>
+      <hr>
+      <p class="slabel" style="margin-bottom:8px;">Conduit breakdown</p>
+      <div id="breakdown"></div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn primary" onclick="saveCalc()">SAVE TO HISTORY</button>
+      <button class="btn ghost" onclick="exportPDF()">PDF</button>
+      <button class="btn ghost" onclick="exportCSV()">CSV</button>
+    </div>
+  </div>
+
+  <!-- ══ HISTORY PANEL ══ -->
+  <div class="history-panel">
+    <div class="hist-topbar">
+      <h2>HISTORY</h2>
+      <div class="search-box">
+        <span style="color:var(--text3);font-size:12px;">⌕</span>
+        <input type="text" id="searchInput" placeholder="Search projects..." oninput="renderHistory()">
+      </div>
+    </div>
+    <div class="filter-row">
+      <span style="font-size:10px;font-family:var(--mono);color:var(--text3);">SORT:</span>
+      <select class="filter-select" id="sortSel" onchange="renderHistory()">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="name">Name A→Z</option>
+        <option value="vol">Largest volume</option>
+      </select>
+      <span style="flex:1"></span>
+      <button class="hbtn" onclick="exportHistoryCSV()">Export CSV</button>
+      <button class="hbtn open" onclick="exportHistoryPDF()">Export PDF</button>
+      <button class="hbtn del" onclick="clearAll()">Clear all</button>
+    </div>
+    <div class="hist-body" id="histBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── PVC sizes (ASTM D1785 / IPS ODs) ──
+const PVC=[
+  {t:'½"',od:21.3},{t:'¾"',od:26.7},{t:'1"',od:33.4},{t:'1¼"',od:42.2},
+  {t:'1½"',od:48.3},{t:'2"',od:60.3},{t:'2½"',od:73.0},{t:'3"',od:88.9},
+  {t:'3½"',od:101.6},{t:'4"',od:114.3},{t:'5"',od:141.3},{t:'6"',od:168.3},
+  {t:'8"',od:219.1},{t:'10"',od:273.1},{t:'12"',od:323.9},
+];
+const PAL=['#3d8ef0','#22c55e','#f59e0b','#ef4444','#a78bfa','#06b6d4','#f97316','#10b981','#e879f9','#84cc16'];
+const col=i=>PAL[i%PAL.length];
+
+let unit='metric';
+let conduits=[{id:1,si:9,qty:6},{id:2,si:5,qty:3}];
+let nextId=3;
+let history=[];
+let activeHistId=null;
+let lastR={};
+
+// ── LocalStorage (works when hosted as a real file/website) ──
+function loadHistory(){
+  try{const d=localStorage.getItem('dbCalcHistory');history=d?JSON.parse(d):[];}
+  catch{history=[];}
+  renderHistory();
+}
+function saveHistory(){
+  try{localStorage.setItem('dbCalcHistory',JSON.stringify(history));}
+  catch(e){console.error(e);}
+}
+
+// ── Unit ──
+function setUnit(u){
+  unit=u;
+  document.querySelectorAll('#utoggle button').forEach((b,i)=>b.classList.toggle('active',(i===0&&u==='metric')||(i===1&&u==='imperial')));
+  const m=u==='metric';
+  document.getElementById('lbW').textContent=m?'Width (m)':'Width (ft)';
+  document.getElementById('lbH').textContent=m?'Height (m)':'Height (ft)';
+  document.getElementById('lbL').textContent=m?'Length (m)':'Length (ft)';
+  document.getElementById('lbCost').textContent=m?'Unit cost ($/m\u00b3)':'Unit cost ($/yd\u00b3)';
+  document.getElementById('lbCTB').textContent=m?'Top/bottom cover (mm)':'Top/bottom cover (in)';
+  document.getElementById('lbCS').textContent=m?'Side cover (mm)':'Side cover (in)';
+  document.getElementById('lbSP').textContent=m?'Conduit spacing (mm)':'Conduit spacing (in)';
+  document.getElementById('lbSEP').textContent=m?'Separator thickness (mm)':'Separator thickness (in)';
+  if(m){
+    document.getElementById('fwW').value=1.0;document.getElementById('fwH').value=0.8;document.getElementById('fwL').value=100;
+    document.getElementById('unitCost').value=180;document.getElementById('covTB').value=75;
+    document.getElementById('covS').value=75;document.getElementById('spacing').value=38;document.getElementById('sepThk').value=0;
+  }else{
+    document.getElementById('fwW').value=3.28;document.getElementById('fwH').value=2.62;document.getElementById('fwL').value=328;
+    document.getElementById('unitCost').value=140;document.getElementById('covTB').value=3.0;
+    document.getElementById('covS').value=3.0;document.getElementById('spacing').value=1.5;document.getElementById('sepThk').value=0;
+  }
+  renderList();calc();
+}
+
+// ── Conduit list ──
+function sizeOpts(sel){
+  return PVC.map((s,i)=>{
+    const od=unit==='metric'?s.od.toFixed(1)+' mm':(s.od/25.4).toFixed(3)+' in';
+    return `<option value="${i}"${i===sel?' selected':''}>${s.t} \u2014 ${od}</option>`;
+  }).join('');
+}
+function odHint(si){
+  const s=PVC[si];return unit==='metric'?s.od.toFixed(1)+' mm':(s.od/25.4).toFixed(3)+' in';
+}
+function renderList(){
+  const el=document.getElementById('conduitList');
+  if(!conduits.length){el.innerHTML='<p style="font-size:11px;color:var(--text3);padding:8px 4px;font-family:var(--mono);">No conduits added.</p>';return;}
+  el.innerHTML=conduits.map((c,i)=>`
+    <div class="ct-row">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <span class="swatch" style="background:${col(i)}"></span>
+        <select onchange="updateSi(${c.id},this.value)" style="flex:1;min-width:0;">${sizeOpts(c.si)}</select>
+      </div>
+      <div class="od-hint">${odHint(c.si)}</div>
+      <input type="number" value="${c.qty}" min="0" step="1" oninput="updateQty(${c.id},this.value)">
+      <button class="del-btn" onclick="removeCond(${c.id})">&times;</button>
+    </div>`).join('');
+}
+function addConduit(){conduits.push({id:nextId++,si:9,qty:1});renderList();calc();}
+function removeCond(id){conduits=conduits.filter(c=>c.id!==id);renderList();calc();}
+function updateQty(id,v){const c=conduits.find(c=>c.id===id);if(c){c.qty=parseInt(v)||0;calc();}}
+function updateSi(id,v){const c=conduits.find(c=>c.id===id);if(c){c.si=parseInt(v);renderList();calc();}}
+
+// ── Calc ──
+function fv(id){return parseFloat(document.getElementById(id).value)||0;}
+function fmt(n){return n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2);}
+
+function calc(){
+  const m=unit==='metric';
+  const W=fv('fwW'),H=fv('fwH'),L=fv('fwL');
+  const Wm=m?W:W*0.3048,Hm=m?H:H*0.3048,Lm=m?L:L*0.3048;
+  const covTB_mm=m?fv('covTB'):fv('covTB')*25.4;
+  const covS_mm=m?fv('covS'):fv('covS')*25.4;
+  const sp_mm=m?fv('spacing'):fv('spacing')*25.4;
+  const sep_mm=m?fv('sepThk'):fv('sepThk')*25.4;
+  const effSp=sp_mm+sep_mm;
+  const vu=m?'m\u00b3':'yd\u00b3',au=m?'yd\u00b3':'m\u00b3',af=m?1.30795:1/1.30795;
+  const fwM3=Wm*Hm*Lm;
+  const fwVol=m?fwM3:fwM3/0.764555;
+
+  let totCondM3=0;
+  const rows=conduits.map((c,i)=>{
+    const s=PVC[c.si],odM=s.od/1000,r=odM/2;
+    const volM3=Math.PI*r*r*(c.qty||0)*Lm;
+    totCondM3+=volM3;
+    const dv=m?volM3:volM3/0.764555;
+    const pct=fwM3>0?volM3/fwM3*100:0;
+    const odStr=m?s.od.toFixed(1)+' mm':(s.od/25.4).toFixed(3)+' in';
+    return {c,i,s,odM,odMM:s.od,dv,pct,odStr,qty:c.qty||0};
+  });
+
+  const netM3=Math.max(0,fwM3-totCondM3);
+  const wastePct=fv('waste')/100;
+  const ordM3=netM3*(1+wastePct);
+  const cost=(m?ordM3:ordM3/0.764555)*fv('unitCost');
+  const totCondVol=m?totCondM3:totCondM3/0.764555;
+  const netVol=m?netM3:netM3/0.764555;
+  const ordVol=m?ordM3:ordM3/0.764555;
+  const ratio=fwM3>0?totCondM3/fwM3*100:0;
+
+  const availW=Wm*1000-2*covS_mm,availH=Hm*1000-2*covTB_mm;
+  const cScale=m?1:1/25.4,cUnit=m?'mm':'in';
+  const checks=[
+    {lbl:'Top/bottom cover',req:covTB_mm,avail:covTB_mm,note:'User-defined',pass:covTB_mm>=0},
+    {lbl:'Side cover',req:covS_mm,avail:covS_mm,note:'User-defined',pass:covS_mm>=0},
+    {lbl:'Conduit-to-conduit spacing',req:effSp,avail:effSp,note:`${sp_mm.toFixed(0)}mm gap + ${sep_mm.toFixed(0)}mm sep`,pass:effSp>=0},
+  ];
+  rows.forEach(({s,odMM})=>{
+    if(!odMM)return;
+    checks.push({lbl:`${s.t} (${odMM}mm OD) fits width`,req:odMM,avail:+availW.toFixed(1),note:`${availW.toFixed(1)}mm inside cover`,pass:odMM<=availW});
+    checks.push({lbl:`${s.t} (${odMM}mm OD) fits height`,req:odMM,avail:+availH.toFixed(1),note:`${availH.toFixed(1)}mm inside cover`,pass:odMM<=availH});
+  });
+
+  const anyFail=checks.some(c=>!c.pass);
+  const fitWarn=rows.some(({odMM})=>odMM>availW*0.9||odMM>availH*0.9);
+  document.getElementById('warnFit').style.display=fitWarn?'':'none';
+  document.getElementById('warnCover').style.display=anyFail?'':'none';
+
+  document.getElementById('coverChecks').innerHTML=checks.map(ck=>`
+    <div class="check-row">
+      <span class="check-label">${ck.lbl}</span>
+      <span class="check-val">${(ck.avail*cScale).toFixed(m?1:3)} ${cUnit}</span>
+      <span class="pass-badge ${ck.pass?'pass':'fail'}">${ck.pass?'\u2713 PASS':'\u2717 FAIL'}</span>
+    </div>`).join('');
+
+  const sm=(id,v,ai)=>{document.getElementById(id).textContent=fmt(v)+' '+vu;if(ai)document.getElementById(ai).textContent=fmt(v*af)+' '+au;};
+  sm('rFW',fwVol,'rFWa');sm('rCD',totCondVol,'rCDa');sm('rNet',netVol,'rNeta');sm('rOrd',ordVol,'rOrda');
+  const costStr=cost>=1e6?'$'+(cost/1e6).toFixed(2)+'M':cost>=1000?'$'+(cost/1000).toFixed(1)+'k':'$'+cost.toFixed(0);
+  document.getElementById('rCost').textContent=costStr;
+  document.getElementById('rCostSub').textContent='$'+(L>0?cost/L:0).toFixed(2)+' per '+(m?'m':'ft');
+  document.getElementById('rRatio').textContent=ratio.toFixed(1)+'%';
+
+  const bdEl=document.getElementById('breakdown');
+  bdEl.innerHTML=rows.length?`<table class="bt"><thead><tr><th>Type</th><th>OD</th><th class="num">Qty</th><th class="num">Displacement</th><th class="num">%</th></tr></thead><tbody>
+    ${rows.map(({s,i,odStr,qty,dv,pct})=>`<tr>
+      <td><div class="swatch-cell"><span class="swatch" style="background:${col(i)}"></span>${s.t} PVC</div></td>
+      <td style="font-family:var(--mono);font-size:11px">${odStr}</td>
+      <td class="num">${qty}</td><td class="num">${fmt(dv)} ${vu}</td>
+      <td class="num">${pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table>`
+    :'<p style="font-size:11px;color:var(--text3);font-family:var(--mono);padding:8px 4px">No conduits added.</p>';
+
+  renderSvg(Wm,Hm,rows,covS_mm,covTB_mm,m);
+
+  lastR={unit,m,W,H,L,Wm,Hm,Lm,covTB_mm,covS_mm,sp_mm,sep_mm,effSp,
+    fwVol,totCondVol,netVol,ordVol,wastePct,unitCost:fv('unitCost'),cost,ratio,vu,au,af,rows,checks,cUnit,cScale};
+}
+
+// ── SVG cross-section ──
+function renderSvg(Wm,Hm,rows,covS,covTB,metric){
+  const svg=document.getElementById('crossSvg');
+  const pad=36,svgW=460,svgH=160,dW=svgW-pad*2,dH=svgH-pad*2-4;
+  if(!Wm||!Hm){svg.innerHTML='';return;}
+  const sc=Math.min(dW/Wm,dH/Hm);
+  const bW=Wm*sc,bH=Hm*sc,ox=pad+(dW-bW)/2,oy=pad+(dH-bH)/2;
+  const csPx=covS/1000*sc,ctPx=covTB/1000*sc;
+  let h=`<rect x="${ox}" y="${oy}" width="${bW.toFixed(1)}" height="${bH.toFixed(1)}" fill="#1e2535" rx="4" stroke="#2a3348" stroke-width="1.5"/>`;
+  if(csPx>1&&ctPx>1){
+    const cov='rgba(245,158,11,0.1)';
+    h+=`<rect x="${ox}" y="${oy}" width="${csPx.toFixed(1)}" height="${bH.toFixed(1)}" fill="${cov}"/>`;
+    h+=`<rect x="${(ox+bW-csPx).toFixed(1)}" y="${oy}" width="${csPx.toFixed(1)}" height="${bH.toFixed(1)}" fill="${cov}"/>`;
+    h+=`<rect x="${ox}" y="${oy}" width="${bW.toFixed(1)}" height="${ctPx.toFixed(1)}" fill="${cov}"/>`;
+    h+=`<rect x="${ox}" y="${(oy+bH-ctPx).toFixed(1)}" width="${bW.toFixed(1)}" height="${ctPx.toFixed(1)}" fill="${cov}"/>`;
+  }
+  let cx=ox+csPx+4,cy=oy+ctPx+4,rowR=0;
+  rows.forEach(({i,odM,qty})=>{
+    const rPx=Math.max(odM*sc/2,2);
+    for(let q=0;q<qty;q++){
+      if(cx+rPx*2+3>ox+bW-csPx){cy+=rowR*2+3;cx=ox+csPx+4;rowR=0;}
+      if(cy+rPx*2+3<=oy+bH-ctPx)h+=`<circle cx="${(cx+rPx).toFixed(1)}" cy="${(cy+rPx).toFixed(1)}" r="${rPx.toFixed(1)}" fill="${col(i)}" opacity=".9" stroke="rgba(0,0,0,.3)" stroke-width=".8"/>`;
+      cx+=rPx*2+3;if(rPx>rowR)rowR=rPx;
+    }
+  });
+  const wu=metric?'m':'ft',wv=metric?Wm.toFixed(2):(Wm/0.3048).toFixed(2),hv=metric?Hm.toFixed(2):(Hm/0.3048).toFixed(2);
+  h+=`<line x1="${ox}" y1="${oy+bH+10}" x2="${ox+bW}" y2="${oy+bH+10}" stroke="#64748b" stroke-width=".8"/>
+    <line x1="${ox}" y1="${oy+bH+6}" x2="${ox}" y2="${oy+bH+14}" stroke="#64748b" stroke-width=".8"/>
+    <line x1="${ox+bW}" y1="${oy+bH+6}" x2="${ox+bW}" y2="${oy+bH+14}" stroke="#64748b" stroke-width=".8"/>
+    <text x="${ox+bW/2}" y="${oy+bH+24}" text-anchor="middle" font-size="10" fill="#64748b" font-family="IBM Plex Mono,monospace">${wv} ${wu}</text>
+    <line x1="${ox-10}" y1="${oy}" x2="${ox-10}" y2="${oy+bH}" stroke="#64748b" stroke-width=".8"/>
+    <line x1="${ox-14}" y1="${oy}" x2="${ox-6}" y2="${oy}" stroke="#64748b" stroke-width=".8"/>
+    <line x1="${ox-14}" y1="${oy+bH}" x2="${ox-6}" y2="${oy+bH}" stroke="#64748b" stroke-width=".8"/>
+    <text x="${ox-20}" y="${oy+bH/2}" text-anchor="middle" font-size="10" fill="#64748b" font-family="IBM Plex Mono,monospace" transform="rotate(-90,${ox-20},${oy+bH/2})">${hv} ${wu}</text>
+    <text x="${ox+bW/2}" y="${oy-8}" text-anchor="middle" font-size="9" fill="#475569" font-family="IBM Plex Mono,monospace">CROSS-SECTION (amber = cover zone)</text>`;
+  svg.innerHTML=h;
+}
+
+// ── Save to history ──
+function saveCalc(){
+  const name=document.getElementById('projName').value.trim()||'Untitled project';
+  if(!lastR.vu){showToast('Run the calculator first.');return;}
+  const rec={
+    id:Date.now(),name,date:new Date().toISOString(),unit,
+    W:lastR.W,H:lastR.H,L:lastR.L,
+    covTB_mm:lastR.covTB_mm,covS_mm:lastR.covS_mm,
+    sp_mm:lastR.sp_mm,sep_mm:lastR.sep_mm,
+    conduits:conduits.map(c=>({si:c.si,qty:c.qty,trade:PVC[c.si].t,od:PVC[c.si].od})),
+    fwVol:lastR.fwVol,totCondVol:lastR.totCondVol,
+    netVol:lastR.netVol,ordVol:lastR.ordVol,
+    wastePct:lastR.wastePct,unitCost:lastR.unitCost,
+    cost:lastR.cost,ratio:lastR.ratio,vu:lastR.vu,
+    anyFail:lastR.checks.some(c=>!c.pass),
+  };
+  history.unshift(rec);
+  saveHistory();renderHistory();
+  showToast('Saved to history \u2713','green');
+}
+
+// ── Load from history ──
+function loadRec(id){
+  const rec=history.find(r=>r.id===id);
+  if(!rec)return;
+  activeHistId=id;
+  if(rec.unit!==unit)setUnit(rec.unit);
+  document.getElementById('projName').value=rec.name;
+  document.getElementById('fwW').value=rec.W;
+  document.getElementById('fwH').value=rec.H;
+  document.getElementById('fwL').value=rec.L;
+  document.getElementById('covTB').value=rec.unit==='metric'?rec.covTB_mm:(rec.covTB_mm/25.4).toFixed(2);
+  document.getElementById('covS').value=rec.unit==='metric'?rec.covS_mm:(rec.covS_mm/25.4).toFixed(2);
+  document.getElementById('spacing').value=rec.unit==='metric'?rec.sp_mm:(rec.sp_mm/25.4).toFixed(2);
+  document.getElementById('sepThk').value=rec.unit==='metric'?rec.sep_mm:(rec.sep_mm/25.4).toFixed(2);
+  document.getElementById('unitCost').value=rec.unitCost;
+  document.getElementById('waste').value=(rec.wastePct*100).toFixed(1);
+  conduits=rec.conduits.map((c,i)=>({id:i+1,si:c.si,qty:c.qty}));
+  nextId=conduits.length+1;
+  renderList();calc();renderHistory();
+  document.querySelector('.calc-panel').scrollTo({top:0,behavior:'smooth'});
+  showToast('Calculation loaded \u2713','green');
+}
+
+function deleteRec(id){
+  history=history.filter(r=>r.id!==id);
+  if(activeHistId===id)activeHistId=null;
+  saveHistory();renderHistory();showToast('Record deleted.');
+}
+
+function clearAll(){
+  if(!history.length)return;
+  if(!confirm(`Delete all ${history.length} record(s)?`))return;
+  history=[];activeHistId=null;saveHistory();renderHistory();showToast('History cleared.');
+}
+
+// ── Render history ──
+function renderHistory(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const sort=document.getElementById('sortSel').value;
+  let list=[...history].filter(r=>r.name.toLowerCase().includes(q));
+  if(sort==='oldest')list.sort((a,b)=>a.id-b.id);
+  else if(sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name));
+  else if(sort==='vol')list.sort((a,b)=>b.ordVol-a.ordVol);
+  const el=document.getElementById('histBody');
+  if(!list.length){
+    el.innerHTML=`<div class="hist-empty"><div class="big">\u25b1</div><p>No calculations saved yet.</p><p style="font-size:10px;color:var(--text3)">Fill in the form and click SAVE TO HISTORY.</p></div>`;
+    return;
+  }
+  el.innerHTML=list.map(rec=>{
+    const d=new Date(rec.date);
+    const ds=d.toLocaleDateString()+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    const tags=rec.conduits.map((c,i)=>`<span class="ctag"><span class="swatch" style="background:${col(i)};width:7px;height:7px;"></span>${c.trade} \u00d7${c.qty}</span>`).join('');
+    const active=rec.id===activeHistId;
+    return `<div class="hcard${active?' active':''}">
+      <div class="hcard-top">
+        <div>
+          <div class="hcard-name">${rec.name}</div>
+          <div class="hcard-date">${ds} &nbsp;\u00b7&nbsp; ${rec.unit.toUpperCase()}${rec.anyFail?' &nbsp;<span style="color:var(--red);font-size:10px;">\u26a0 COVER FAIL</span>':''}</div>
+        </div>
+      </div>
+      <div class="hcard-meta">
+        <div class="hcard-stat"><div class="k">LENGTH</div><div class="v">${rec.L} ${rec.unit==='metric'?'m':'ft'}</div></div>
+        <div class="hcard-stat"><div class="k">CONCRETE</div><div class="v">${fmt(rec.ordVol)} ${rec.vu}</div></div>
+        <div class="hcard-stat"><div class="k">COST</div><div class="v">${rec.cost>=1000?'$'+(rec.cost/1000).toFixed(1)+'k':'$'+rec.cost.toFixed(0)}</div></div>
+      </div>
+      <div class="hcard-meta">
+        <div class="hcard-stat"><div class="k">FORMWORK</div><div class="v">${rec.W}\u00d7${rec.H} ${rec.unit==='metric'?'m':'ft'}</div></div>
+        <div class="hcard-stat"><div class="k">DISPLACEMENT</div><div class="v">${fmt(rec.totCondVol)} ${rec.vu}</div></div>
+        <div class="hcard-stat"><div class="k">VOID RATIO</div><div class="v">${rec.ratio.toFixed(1)}%</div></div>
+      </div>
+      <div class="hcard-conduits">${tags}</div>
+      <div class="hcard-actions">
+        <button class="hbtn open" onclick="loadRec(${rec.id})">\u2197 Open for editing</button>
+        <button class="hbtn del" onclick="deleteRec(${rec.id})">\u2715 Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='show'+(type?' '+type:'');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',2500);
+}
+
+// ── Export current calc PDF ──
+function exportPDF(){
+  if(!window.jspdf){showToast('jsPDF not ready — check internet connection.');return;}
+  if(!lastR.vu){showToast('Run the calculator first.');return;}
+  const r=lastR;
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'pt',format:'letter'});
+  const W=doc.internal.pageSize.getWidth();
+  let y=42;const L=48,R=W-48;
+  doc.setFillColor(30,37,55);doc.rect(0,0,W,32,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(255,255,255);
+  doc.text('DUCT BANK CONCRETE CALCULATOR',L,21);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(new Date().toLocaleString(),R,21,'right');
+  doc.setTextColor(30,30,30);
+  const sec=t=>{y+=12;doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(61,142,240);doc.text(t,L,y);doc.setDrawColor(61,142,240);doc.line(L,y+2,R,y+2);y+=12;doc.setTextColor(30,30,30);};
+  const kv=(k,v)=>{doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(120,130,150);doc.text(k,L,y);doc.setTextColor(30,30,30);doc.text(String(v),L+180,y);y+=13;};
+  const projName=document.getElementById('projName').value||'Untitled';
+  sec('PROJECT');kv('Name',projName);kv('Units',r.unit);
+  sec('FORMWORK ENVELOPE');kv('Width',`${r.W} ${r.m?'m':'ft'}`);kv('Height',`${r.H} ${r.m?'m':'ft'}`);kv('Length',`${r.L} ${r.m?'m':'ft'}`);
+  sec('COVER & SPACING');
+  kv('Top/bottom cover',`${(r.covTB_mm*r.cScale).toFixed(r.m?1:3)} ${r.cUnit}`);
+  kv('Side cover',`${(r.covS_mm*r.cScale).toFixed(r.m?1:3)} ${r.cUnit}`);
+  kv('Conduit spacing',`${(r.sp_mm*r.cScale).toFixed(r.m?1:3)} ${r.cUnit}`);
+  kv('Separator',`${(r.sep_mm*r.cScale).toFixed(r.m?1:3)} ${r.cUnit}`);
+  sec('CONDUIT SCHEDULE');
+  doc.autoTable({startY:y,margin:{left:L,right:48},
+    head:[['Trade size','OD','Qty','Displacement','% envelope']],
+    body:r.rows.map(({s,odStr,qty,dv,pct})=>[s.t+' PVC',odStr,qty,fmt(dv)+' '+r.vu,pct.toFixed(1)+'%']),
+    styles:{fontSize:8,cellPadding:4},headStyles:{fillColor:[30,37,55],textColor:255,fontStyle:'bold'}});
+  y=doc.lastAutoTable.finalY+14;
+  sec('VOLUMES');
+  kv('Formwork',`${fmt(r.fwVol)} ${r.vu} / ${fmt(r.fwVol*r.af)} ${r.au}`);
+  kv('Conduit displacement',`${fmt(r.totCondVol)} ${r.vu}`);
+  kv('Net concrete',`${fmt(r.netVol)} ${r.vu}`);
+  kv('Waste factor',`${(r.wastePct*100).toFixed(1)}%`);
+  kv('Order quantity',`${fmt(r.ordVol)} ${r.vu}`);
+  kv('Void ratio',`${r.ratio.toFixed(1)}%`);
+  sec('COST');kv('Unit cost',`$${r.unitCost}/${r.vu}`);kv('Est. total cost',`$${r.cost.toFixed(2)}`);
+  if(y>580)doc.addPage();
+  sec('COVER CHECKS');
+  doc.autoTable({startY:y,margin:{left:L,right:48},
+    head:[['Check','Required','Available','Note','Status']],
+    body:r.checks.map(ck=>[ck.lbl,(ck.req*r.cScale).toFixed(r.m?1:3),(ck.avail*r.cScale).toFixed(r.m?1:3),ck.note,ck.pass?'PASS':'FAIL']),
+    styles:{fontSize:8,cellPadding:4},headStyles:{fillColor:[30,37,55],textColor:255,fontStyle:'bold'},
+    didParseCell:d=>{if(d.section==='body'&&d.column.index===4){d.cell.styles.textColor=d.cell.raw==='PASS'?[34,197,94]:[239,68,68];d.cell.styles.fontStyle='bold';}}});
+  doc.save('duct_bank_report.pdf');
+}
+
+// ── Export current calc CSV ──
+function exportCSV(){
+  if(!lastR.vu){showToast('Run the calculator first.');return;}
+  const r=lastR,name=document.getElementById('projName').value||'Untitled';
+  const lines=[
+    'Duct Bank Concrete Calculator',
+    `Project,"${name}"`,`Date,${new Date().toLocaleString()}`,`Units,${r.unit}`,'',
+    'FORMWORK ENVELOPE',`Width,${r.W},${r.m?'m':'ft'}`,`Height,${r.H},${r.m?'m':'ft'}`,`Length,${r.L},${r.m?'m':'ft'}`,'',
+    'COVER & SPACING',
+    `Top/bottom cover,${(r.covTB_mm*r.cScale).toFixed(r.m?1:3)},${r.cUnit}`,
+    `Side cover,${(r.covS_mm*r.cScale).toFixed(r.m?1:3)},${r.cUnit}`,
+    `Conduit spacing,${(r.sp_mm*r.cScale).toFixed(r.m?1:3)},${r.cUnit}`,
+    `Separator,${(r.sep_mm*r.cScale).toFixed(r.m?1:3)},${r.cUnit}`,'',
+    'CONDUITS','Trade size,OD,Quantity,Displacement,% of envelope',
+    ...r.rows.map(({s,odStr,qty,dv,pct})=>`${s.t} PVC,${odStr},${qty},${fmt(dv)} ${r.vu},${pct.toFixed(1)}%`),'',
+    'VOLUMES',
+    `Formwork volume,${fmt(r.fwVol)},${r.vu}`,
+    `Conduit displacement,${fmt(r.totCondVol)},${r.vu}`,
+    `Net concrete,${fmt(r.netVol)},${r.vu}`,
+    `Waste,${(r.wastePct*100).toFixed(1)},%`,
+    `Order quantity,${fmt(r.ordVol)},${r.vu}`,
+    `Void ratio,${r.ratio.toFixed(1)},%`,'',
+    'COST',`Unit cost,$${r.unitCost},${r.vu}`,`Estimated cost,$${r.cost.toFixed(2)}`
+  ];
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='duct_bank_calc.csv';a.click();
+}
+
+// ── Export history PDF ──
+function exportHistoryPDF(){
+  if(!history.length){showToast('No history to export.');return;}
+  if(!window.jspdf){showToast('jsPDF not ready.');return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'pt',format:'letter',orientation:'landscape'});
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(30,37,55);doc.rect(0,0,W,32,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(255,255,255);
+  doc.text('DUCT BANK \u2014 CALCULATION HISTORY',48,21);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(new Date().toLocaleString(),W-48,21,'right');
+  doc.autoTable({
+    startY:44,margin:{left:48,right:48},
+    head:[['Project','Date','Formwork','Conduits','Length','Displacement','Concrete (order)','Cost','Status']],
+    body:history.map(r=>{
+      const d=new Date(r.date);
+      const u=r.unit==='metric';
+      return [
+        r.name,
+        d.toLocaleDateString()+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),
+        `${r.W}\u00d7${r.H}\u00d7${r.L} ${u?'m':'ft'}`,
+        r.conduits.map(c=>`${c.trade}\u00d7${c.qty}`).join(', '),
+        `${r.L} ${u?'m':'ft'}`,
+        `${fmt(r.totCondVol)} ${r.vu}`,
+        `${fmt(r.ordVol)} ${r.vu}`,
+        r.cost>=1000?'$'+(r.cost/1000).toFixed(1)+'k':'$'+r.cost.toFixed(0),
+        r.anyFail?'\u26a0 FAIL':'\u2713 OK'
+      ];
+    }),
+    styles:{fontSize:7,cellPadding:4},
+    headStyles:{fillColor:[30,37,55],textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,247,252]},
+    didParseCell:d=>{if(d.section==='body'&&d.column.index===8){d.cell.styles.textColor=d.cell.raw.includes('FAIL')?[239,68,68]:[34,197,94];d.cell.styles.fontStyle='bold';}}
+  });
+  doc.save('duct_bank_history.pdf');
+}
+
+// ── Export history CSV ──
+function exportHistoryCSV(){
+  if(!history.length){showToast('No history to export.');return;}
+  const lines=['Project,Date,Unit,Width,Height,Length,Conduits,Displacement,Net concrete,Order qty,Void ratio %,Est. cost,Cover status'];
+  history.forEach(r=>{
+    const u=r.unit==='metric';
+    lines.push([
+      `"${r.name}"`,new Date(r.date).toLocaleString(),r.unit,
+      r.W+(u?'m':'ft'),r.H+(u?'m':'ft'),r.L+(u?'m':'ft'),
+      `"${r.conduits.map(c=>`${c.trade}x${c.qty}`).join('; ')}"`,
+      `${fmt(r.totCondVol)} ${r.vu}`,`${fmt(r.netVol)} ${r.vu}`,
+      `${fmt(r.ordVol)} ${r.vu}`,r.ratio.toFixed(1),
+      '$'+r.cost.toFixed(2),r.anyFail?'FAIL':'PASS'
+    ].join(','));
+  });
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='duct_bank_history.csv';a.click();
+}
+
+// ── Init ──
+renderList();calc();loadHistory();
+</script>
+</body>
+</html>
